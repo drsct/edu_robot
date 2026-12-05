@@ -121,7 +121,7 @@ Robot::Robot(const std::string& robot_name, std::unique_ptr<HardwareRobotInterfa
   );
 
   // Subscriptions
-  _sub_twist = create_subscription<geometry_msgs::msg::Twist>(
+  _sub_twist = create_subscription<geometry_msgs::msg::TwistStamped>(
     "cmd_vel",
     rclcpp::QoS(2).best_effort().durability_volatile(),
     std::bind(&Robot::callbackVelocity, this, std::placeholders::_1)
@@ -181,7 +181,7 @@ Robot::~Robot()
   }
 }
 
-void Robot::callbackVelocity(std::shared_ptr<const geometry_msgs::msg::Twist> twist_msg)
+void Robot::callbackVelocity(std::shared_ptr<const geometry_msgs::msg::TwistStamped> twist_msg)
 {
   _last_twist_received = get_clock()->now();
   // Kick Watch Dog
@@ -189,7 +189,7 @@ void Robot::callbackVelocity(std::shared_ptr<const geometry_msgs::msg::Twist> tw
 
   try {
     // \todo maybe a size check would be great!
-    Eigen::Vector3f velocity_cmd(twist_msg->linear.x, twist_msg->linear.y, twist_msg->angular.z);
+    Eigen::Vector3f velocity_cmd(twist_msg->twist.linear.x, twist_msg->twist.linear.y, twist_msg->twist.angular.z);
 
     // Reduce the velocity if collision avoidance was enabled.
     if (_parameter.enable_collision_avoidance
@@ -601,7 +601,7 @@ void Robot::setLightingForMode(const RobotMode mode)
 void Robot::remapTwistSubscription(const std::string& new_topic_name)
 {
   const auto qos = _sub_twist->get_actual_qos();
-  _sub_twist = create_subscription<geometry_msgs::msg::Twist>(
+  _sub_twist = create_subscription<geometry_msgs::msg::TwistStamped>(
     new_topic_name, qos, std::bind(&Robot::callbackVelocity, this, std::placeholders::_1)
   );
 }

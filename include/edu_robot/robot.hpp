@@ -34,7 +34,7 @@
 #include <tf2_ros/transform_broadcaster.hpp>
 
 #include <std_msgs/msg/float32_multi_array.hpp>
-#include <geometry_msgs/msg/twist.hpp>
+#include <geometry_msgs/msg/twist_stamped.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <std_srvs/srv/trigger.hpp>
 
@@ -96,7 +96,7 @@ protected:
    *
    * \param twist_msg Received twist message.
    */
-  void callbackVelocity(std::shared_ptr<const geometry_msgs::msg::Twist> twist_msg);
+  void callbackVelocity(std::shared_ptr<const geometry_msgs::msg::TwistStamped> twist_msg);
   /**
    * \brief Callback used to set directly the motor input RPM value. The array length of the message must fit to
    *        provided kinematic matrix size (rows == array length).
@@ -186,7 +186,7 @@ private:
   std::shared_ptr<rclcpp::Service<edu_robot::srv::SetMode>> _srv_set_mode;
   std::shared_ptr<rclcpp::Service<std_srvs::srv::Trigger>> _srv_reset_odometry;
 
-  std::shared_ptr<rclcpp::Subscription<geometry_msgs::msg::Twist>> _sub_twist;
+  std::shared_ptr<rclcpp::Subscription<geometry_msgs::msg::TwistStamped>> _sub_twist;
   std::shared_ptr<rclcpp::Subscription<std_msgs::msg::Float32MultiArray>> _sub_set_rpm;
   rclcpp::Time _last_twist_received;
   std::shared_ptr<rclcpp::Subscription<edu_robot::msg::SetLightingColor>> _sub_set_lighting_color;

@@ -397,6 +397,12 @@ void Robot::callbackServiceSetMode(const std::shared_ptr<edu_robot::srv::SetMode
     );
   }
 
+  if (RobotMode robotMode = _mode_state_machine.mode().robot_mode; robotMode == RobotMode::REMOTE_CONTROLLED || robotMode == RobotMode::AUTONOMOUS) {
+    this->cmdVelWatchdogOverride = request->cmd_vel_watchdog_override;
+  } else {
+    this->cmdVelWatchdogOverride = false;
+  }
+
   response->state.mode = to_ros(_mode_state_machine.mode());
 }
 
@@ -516,9 +522,11 @@ void Robot::process()
       }
       else if (value.get<Event>() == Event::BATTERY_EMPTY) {
         _mode_state_machine.switchToMode(RobotMode::BATTERY_EMPTY);
+        this->cmdVelWatchdogOverride = false;
       }
       else if (value.get<Event>() == Event::BATTERY_NORMAL) {
         _mode_state_machine.switchToMode(RobotMode::INACTIVE);
+        this->cmdVelWatchdogOverride = false;
       }
     }
 
@@ -526,16 +534,21 @@ void Robot::process()
     // The order of the if else statements reflect the priority of these modes!
     if (_mode_state_machine.mode().robot_mode != RobotMode::CHARGING && _detect_charging_component->isCharging() == true) {
       _mode_state_machine.switchToMode(RobotMode::CHARGING);
+      this->cmdVelWatchdogOverride = false;
     }
     else if (_mode_state_machine.mode().robot_mode == RobotMode::CHARGING && _detect_charging_component->isCharging() == false) {
       _mode_state_machine.switchToMode(RobotMode::INACTIVE);
+      this->cmdVelWatchdogOverride = false;
     }
     // Check if timeout occurred.
     else if ((_mode_state_machine.mode().robot_mode != RobotMode::CHARGING) &&
              (_mode_state_machine.mode().robot_mode != RobotMode::INACTIVE) &&
              (_mode_state_machine.mode().robot_mode != RobotMode::BATTERY_EMPTY) &&
+             this->cmdVelWatchdogOverride &&
              (get_clock()->now() - _last_twist_received).seconds() > 1.0) {
       _mode_state_machine.switchToMode(RobotMode::INACTIVE);
+    } else if (_mode_state_machine.mode().robot_mode != RobotMode::INACTIVE) {
+      this->cmdVelWatchdogOverride = false;
     }
   }
   catch (HardwareError& ex) {

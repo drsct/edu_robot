@@ -199,6 +199,8 @@ private:
   std::shared_ptr<rclcpp::TimerBase> _timer_tf_publishing;
   std::shared_ptr<rclcpp::TimerBase> _timer_process;
   std::shared_ptr<rclcpp::TimerBase> _timer_odometry;
+
+  std::atomic<bool> cmdVelWatchdogOverride{false};
 };
 
 } // end namespace robot

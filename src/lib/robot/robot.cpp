@@ -364,7 +364,14 @@ void Robot::callbackServiceSetMode(const std::shared_ptr<edu_robot::srv::SetMode
         throw std::runtime_error("Emergency stop is pressed.");
       }
 
+      _last_twist_received = get_clock()->now(); // make sure the watchdog on cmd_vel does not instantly turn off the motors 
       _mode_state_machine.switchToMode(static_cast<RobotMode>(request->mode.mode));
+
+      if (RobotMode robotMode = _mode_state_machine.mode().robot_mode; robotMode == RobotMode::REMOTE_CONTROLLED || robotMode == RobotMode::AUTONOMOUS) {
+        this->cmdVelWatchdogOverride = request->cmd_vel_watchdog_override;
+      } else {
+        this->cmdVelWatchdogOverride = false;
+      }
     }
     // Drive Kinematic Request Handling
     if (request->mode.drive_kinematic != edu_robot::msg::Mode::UNKNOWN) {
@@ -395,12 +402,6 @@ void Robot::callbackServiceSetMode(const std::shared_ptr<edu_robot::srv::SetMode
     _action_manager->addAction(std::make_shared<action::IndicateRejected>(
       get_clock(), 2000ms, std::bind(&Robot::setLightingForMode, this, std::placeholders::_1), _mode_state_machine)
     );
-  }
-
-  if (RobotMode robotMode = _mode_state_machine.mode().robot_mode; robotMode == RobotMode::REMOTE_CONTROLLED || robotMode == RobotMode::AUTONOMOUS) {
-    this->cmdVelWatchdogOverride = request->cmd_vel_watchdog_override;
-  } else {
-    this->cmdVelWatchdogOverride = false;
   }
 
   response->state.mode = to_ros(_mode_state_machine.mode());
@@ -478,7 +479,7 @@ void Robot::processStatusReport()
     const auto report = _hardware_interface->getStatusReport();
     auto report_msg = to_ros(report);
     report_msg.robot_state.mode = to_ros(_mode_state_machine.mode());
-    report_msg.robot_state.mode.cmd_vel_watchdog_override = this->cmdVelWatchdogOverride;
+    report_msg.robot_state.mode.cmd_vel_watchdog_override = this->cmdVelWatchdogOverride.load();
     _pub_status_report->publish(report_msg);
   }
   catch (HardwareError& ex) {
@@ -545,10 +546,10 @@ void Robot::process()
     else if ((_mode_state_machine.mode().robot_mode != RobotMode::CHARGING) &&
              (_mode_state_machine.mode().robot_mode != RobotMode::INACTIVE) &&
              (_mode_state_machine.mode().robot_mode != RobotMode::BATTERY_EMPTY) &&
-             this->cmdVelWatchdogOverride &&
-             (get_clock()->now() - _last_twist_received).seconds() > 1.0) {
+             !this->cmdVelWatchdogOverride.load() &&
+             ((get_clock()->now() - _last_twist_received).seconds() > 1.0)) {
       _mode_state_machine.switchToMode(RobotMode::INACTIVE);
-    } else if (_mode_state_machine.mode().robot_mode != RobotMode::INACTIVE) {
+    } else if (_mode_state_machine.mode().robot_mode == RobotMode::INACTIVE) {
       this->cmdVelWatchdogOverride = false;
     }
   }

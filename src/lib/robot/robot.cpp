@@ -478,6 +478,7 @@ void Robot::processStatusReport()
     const auto report = _hardware_interface->getStatusReport();
     auto report_msg = to_ros(report);
     report_msg.robot_state.mode = to_ros(_mode_state_machine.mode());
+    report_msg.robot_state.mode.cmd_vel_watchdog_override = this->cmdVelWatchdogOverride;
     _pub_status_report->publish(report_msg);
   }
   catch (HardwareError& ex) {

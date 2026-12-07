@@ -1,6 +1,7 @@
 uint8 mode
 uint8 drive_kinematic
 uint8 feature_mode
+bool cmd_vel_watchdog_override
 
 # defined enums that have to be used for mode
 # driving mode

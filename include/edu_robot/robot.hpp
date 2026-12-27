@@ -177,6 +177,12 @@ private:
   void process();
   void remapTwistSubscription(const std::string& new_topic_name);
   void configureStateMachine();
+  /**
+   * \brief Overrides the watchdog on cmd_vel and the rpm watchdogs of all motor controllers together. While overridden
+   *        the robot still stops when no velocity is received, but it keeps its mode and the motors stay enabled.
+   * \param enable True overrides the watchdogs, false restores their default behavior.
+   */
+  void setCmdVelWatchdogOverride(const bool enable);
 
   // ROS related members
   std::shared_ptr<rclcpp::Publisher<nav_msgs::msg::Odometry>> _pub_odometry;

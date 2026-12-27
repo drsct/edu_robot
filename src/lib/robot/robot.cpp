@@ -368,9 +368,9 @@ void Robot::callbackServiceSetMode(const std::shared_ptr<edu_robot::srv::SetMode
       _mode_state_machine.switchToMode(static_cast<RobotMode>(request->mode.mode));
 
       if (RobotMode robotMode = _mode_state_machine.mode().robot_mode; robotMode == RobotMode::REMOTE_CONTROLLED || robotMode == RobotMode::AUTONOMOUS) {
-        this->cmdVelWatchdogOverride = request->cmd_vel_watchdog_override;
+        this->setCmdVelWatchdogOverride(request->cmd_vel_watchdog_override);
       } else {
-        this->cmdVelWatchdogOverride = false;
+        this->setCmdVelWatchdogOverride(false);
       }
     }
     // Drive Kinematic Request Handling
@@ -503,6 +503,12 @@ void Robot::processTfPublishing()
 
 void Robot::process()
 {
+  // The override is only allowed in driving modes. Checked first, so it can't be skipped by an exception thrown below.
+  if (const RobotMode robotMode = this->_mode_state_machine.mode().robot_mode;
+      robotMode != RobotMode::REMOTE_CONTROLLED && robotMode != RobotMode::AUTONOMOUS) {
+    this->setCmdVelWatchdogOverride(false);
+  }
+
   try {
     // Handling of actions.
     _action_manager->process();
@@ -524,11 +530,11 @@ void Robot::process()
       }
       else if (value.get<Event>() == Event::BATTERY_EMPTY) {
         _mode_state_machine.switchToMode(RobotMode::BATTERY_EMPTY);
-        this->cmdVelWatchdogOverride = false;
+        this->setCmdVelWatchdogOverride(false);
       }
       else if (value.get<Event>() == Event::BATTERY_NORMAL) {
         _mode_state_machine.switchToMode(RobotMode::INACTIVE);
-        this->cmdVelWatchdogOverride = false;
+        this->setCmdVelWatchdogOverride(false);
       }
     }
 
@@ -536,11 +542,11 @@ void Robot::process()
     // The order of the if else statements reflect the priority of these modes!
     if (_mode_state_machine.mode().robot_mode != RobotMode::CHARGING && _detect_charging_component->isCharging() == true) {
       _mode_state_machine.switchToMode(RobotMode::CHARGING);
-      this->cmdVelWatchdogOverride = false;
+      this->setCmdVelWatchdogOverride(false);
     }
     else if (_mode_state_machine.mode().robot_mode == RobotMode::CHARGING && _detect_charging_component->isCharging() == false) {
       _mode_state_machine.switchToMode(RobotMode::INACTIVE);
-      this->cmdVelWatchdogOverride = false;
+      this->setCmdVelWatchdogOverride(false);
     }
     // Check if timeout occurred.
     else if ((_mode_state_machine.mode().robot_mode != RobotMode::CHARGING) &&
@@ -549,8 +555,6 @@ void Robot::process()
              !this->cmdVelWatchdogOverride.load() &&
              ((get_clock()->now() - _last_twist_received).seconds() > 1.0)) {
       _mode_state_machine.switchToMode(RobotMode::INACTIVE);
-    } else if (_mode_state_machine.mode().robot_mode == RobotMode::INACTIVE) {
-      this->cmdVelWatchdogOverride = false;
     }
   }
   catch (HardwareError& ex) {
@@ -561,6 +565,15 @@ void Robot::process()
     RCLCPP_ERROR_STREAM(get_logger(), "Error occurred while trying to process timercallback. what() = " << ex.what());
     return;
   }  
+}
+
+void Robot::setCmdVelWatchdogOverride(const bool enable)
+{
+  this->cmdVelWatchdogOverride = enable;
+
+  for (const std::pair<const std::uint8_t, std::shared_ptr<MotorController>>& motorController : this->_motor_controllers) {
+    motorController.second->setRpmWatchdogOverride(enable);
+  }
 }
 
 void Robot::setLightingForMode(const RobotMode mode)

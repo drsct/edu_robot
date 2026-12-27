@@ -283,8 +283,15 @@ void MotorControllerHardware::processSending()
     // timeout occurred --> reset rpm values to zero
     std::fill(_processing_data.rpm.begin(), _processing_data.rpm.end(), 0.0f);
     _processing_data.timeout = true;
-    disable();
-    RCLCPP_INFO(rclcpp::get_logger("MotorControllerHardware"), "timeout occurred! --> disable motor controller.");
+
+    if (this->isRpmWatchdogOverridden()) {
+      // only stop the motors and keep them enabled, so driving continues with the next set rpm values
+      RCLCPP_INFO(rclcpp::get_logger("MotorControllerHardware"), "timeout occurred! --> set rpm to zero, motor controller stays enabled.");
+    }
+    else {
+      disable();
+      RCLCPP_INFO(rclcpp::get_logger("MotorControllerHardware"), "timeout occurred! --> disable motor controller.");
+    }
   }
 
   // low pass filter input set point

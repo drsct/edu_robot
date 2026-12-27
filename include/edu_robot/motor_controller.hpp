@@ -16,6 +16,7 @@
 #include <rclcpp/node.hpp>
 #include <rclcpp/clock.hpp>
 
+#include <atomic>
 #include <memory>
 #include <mutex>
 
@@ -50,10 +51,19 @@ public:
     virtual diagnostic::Diagnostic diagnostic() {
       return { };
     }
+    /**
+     * \brief Defines what happens when no new rpm values were set within the configured timeout. The rpm values are always
+     *        set to zero. By default the motors are disabled too. While overridden they stay enabled.
+     * \param enable True keeps the motors enabled on timeout, false disables them.
+     */
+    inline void setRpmWatchdogOverride(const bool enable) { this->rpmWatchdogOverride = enable; }
+    inline bool isRpmWatchdogOverridden() const { return this->rpmWatchdogOverride.load(); }
 
   private:
     std::string _name;
     std::size_t _num_motors;
+    // Is written by the main thread and read by the executer thread.
+    std::atomic<bool> rpmWatchdogOverride{false};
   };                       
 
   /**
@@ -71,6 +81,7 @@ public:
   inline const std::string& name() const { return _name; }
   inline std::size_t id() const { return _id; }
   void setRpm(const std::vector<Rpm>& rpm);
+  inline void setRpmWatchdogOverride(const bool enable) { this->_hardware_interface->setRpmWatchdogOverride(enable); }
   inline const std::vector<Rpm>& getMeasuredRpm() const {
     std::lock_guard guard(_mutex_access_data);
     return _measured_rpm;

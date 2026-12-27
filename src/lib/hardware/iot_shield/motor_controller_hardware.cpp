@@ -88,7 +88,8 @@ void MotorControllerHardware::processRxData(const uart::message::RxMessageDataBu
   _data.measured_rpm[2] = -uart::message::ShieldResponse::rpm2(data);
   _data.measured_rpm[3] = -uart::message::ShieldResponse::rpm3(data);
 
-  _callback_process_measurement(_data.measured_rpm, !_data.timeout);
+  // the shield gives no enable feedback, hence it is derived from the watchdog, which does not disable when overridden
+  _callback_process_measurement(_data.measured_rpm, !_data.timeout || this->isRpmWatchdogOverridden());
 }
 
 // is called by the main thread
@@ -113,7 +114,14 @@ void MotorControllerHardware::processSending()
     // timeout occurred --> reset rpm values to zero
     std::fill(_data.rpm.begin(), _data.rpm.end(), 0.0f);
     _data.timeout = true;
-    RCLCPP_INFO(rclcpp::get_logger("MotorControllerHardware"), "timeout occurred! --> disable motor controller.");
+
+    if (this->isRpmWatchdogOverridden()) {
+      // only stop the motors and keep them enabled, so driving continues with the next set rpm values
+      RCLCPP_INFO(rclcpp::get_logger("MotorControllerHardware"), "timeout occurred! --> set rpm to zero, motor controller stays enabled.");
+    }
+    else {
+      RCLCPP_INFO(rclcpp::get_logger("MotorControllerHardware"), "timeout occurred! --> disable motor controller.");
+    }
   }
 
   auto request = Request::make_request<uart::message::SetRpm>(

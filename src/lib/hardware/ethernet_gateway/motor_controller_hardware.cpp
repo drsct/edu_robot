@@ -151,10 +151,17 @@ void MotorControllerHardware<1>::processSending()
     // timeout occurred --> reset rpm values to zero
     std::fill(_data.rpm.begin(), _data.rpm.end(), 0.0f);
     _data.timeout = true;
-    RCLCPP_INFO(rclcpp::get_logger("MotorControllerHardware"), "timeout occurred! --> disable motor controller.");
 
-    auto request = EthernetRequest::make_request<udp::message::SetMotorDisabled>();
-    _communication_node->sendRequest(std::move(request), 200ms);
+    if (this->isRpmWatchdogOverridden()) {
+      // only stop the motors and keep them enabled, so driving continues with the next set rpm values
+      RCLCPP_INFO(rclcpp::get_logger("MotorControllerHardware"), "timeout occurred! --> set rpm to zero, motor controller stays enabled.");
+    }
+    else {
+      RCLCPP_INFO(rclcpp::get_logger("MotorControllerHardware"), "timeout occurred! --> disable motor controller.");
+
+      auto request = EthernetRequest::make_request<udp::message::SetMotorDisabled>();
+      _communication_node->sendRequest(std::move(request), 200ms);
+    }
   }
 
   auto request = EthernetRequest::make_request<udp::message::SetMotorRpm>(
@@ -185,10 +192,17 @@ void MotorControllerHardware<2>::processSending()
     // timeout occurred --> reset rpm values to zero
     std::fill(_data.rpm.begin(), _data.rpm.end(), 0.0f);
     _data.timeout = true;
-    RCLCPP_INFO(rclcpp::get_logger("MotorControllerHardware"), "timeout occurred! --> disable motor controller.");
 
-    auto request = EthernetRequest::make_request<udp::message::SetMotorDisabled>();
-    _communication_node->sendRequest(std::move(request), 200ms);
+    if (this->isRpmWatchdogOverridden()) {
+      // only stop the motors and keep them enabled, so driving continues with the next set rpm values
+      RCLCPP_INFO(rclcpp::get_logger("MotorControllerHardware"), "timeout occurred! --> set rpm to zero, motor controller stays enabled.");
+    }
+    else {
+      RCLCPP_INFO(rclcpp::get_logger("MotorControllerHardware"), "timeout occurred! --> disable motor controller.");
+
+      auto request = EthernetRequest::make_request<udp::message::SetMotorDisabled>();
+      _communication_node->sendRequest(std::move(request), 200ms);
+    }
   }
 
   auto request = EthernetRequest::make_request<udp::message::SetMotorRpm>(
